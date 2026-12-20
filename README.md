@@ -1,13 +1,13 @@
 # Postventa Promet
 
 App web para registrar postventas con trazabilidad completa:
-requerimiento → invitación a subcontratos → cotización → aprobación/rechazo → ejecución → recepción conforme.
+requerimiento (abierto a todos los subcontratistas) → cotización → aprobación/rechazo → ejecución → recepción conforme.
 
 ## Dos tipos de ingreso
 
 | Ingreso | Qué ve | Qué puede hacer |
 |---|---|---|
-| **Promet (oficina técnica)** | Todo: postventas, todas las cotizaciones, historial completo | Crear requerimientos, invitar subcontratos, aprobar/rechazar, recepcionar, anular. El administrador además gestiona las cuentas |
+| **Promet (oficina técnica)** | Todo: postventas, todas las cotizaciones, historial completo | Crear requerimientos, aprobar/rechazar, recepcionar, anular. El administrador además gestiona las cuentas |
 | **Subcontratista** | Todos los requerimientos abiertos a cotización (deja de verlos si se adjudican a otro) y los que se le adjudicaron. Solo sus propias cotizaciones y notas | Enviar cotización con respaldo, iniciar ejecución e informar término (si se le adjudicó) |
 
 El rol lo define la cuenta en el servidor, no el botón que elija el usuario al entrar.
