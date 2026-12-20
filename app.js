@@ -33,6 +33,9 @@ document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click'
   try { localStorage.setItem('pv_pick', pick); } catch {}
 }));
 try { const p = localStorage.getItem('pv_pick'); if (p) document.querySelector(`[data-pick="${p}"]`)?.click(); } catch {}
+// Enlaces directos: …/postventa/#promet y …/postventa/#subcontratista
+const hashPick = { '#promet': 'ot', '#subcontratista': 'sub' }[location.hash.toLowerCase()];
+if (hashPick) document.querySelector(`[data-pick="${hashPick}"]`)?.click();
 
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault();

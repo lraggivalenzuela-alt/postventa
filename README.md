@@ -13,6 +13,11 @@ requerimiento → invitación a subcontratos → cotización → aprobación/rec
 El rol lo define el servidor según el correo autorizado, no el botón que elija el usuario al entrar.
 Las reglas están en la base de datos (Row Level Security), así que no se pueden saltar desde el navegador.
 
+## Enlaces de ingreso
+
+- Promet: https://lraggivalenzuela-alt.github.io/postventa/#promet
+- Subcontratistas: https://lraggivalenzuela-alt.github.io/postventa/#subcontratista
+
 ## Estructura
 
 - `index.html`, `app.js`: la app (HTML + JavaScript sin compilación).
