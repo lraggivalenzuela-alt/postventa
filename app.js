@@ -21,7 +21,7 @@ const ESTADOS = { nuevo: 'Requerimiento', cotizacion: 'En cotización', rechazad
 const STEPS = [['nuevo', 'Requerimiento'], ['cotizacion', 'Cotización'], ['aprobada', 'Aprobación'], ['ejecucion', 'Ejecución'], ['recepcion', 'Recepción'], ['cerrada', 'Cerrada']];
 const CATS = ['Eléctrica', 'Sanitaria / gasfitería', 'Climatización', 'Estructura / anclajes', 'Revestimientos y terminaciones', 'Puertas y ventanas', 'Techumbre / filtraciones', 'Mobiliario / equipamiento', 'Otro'];
 const ABIERTOS = ['nuevo', 'cotizacion', 'rechazada'];
-const APP_URL = 'https://lraggivalenzuela-alt.github.io/postventa-promet/';
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, ''); // la dirección donde esté publicada
 $('#nCat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
 
 const S = { uid: null, email: '', perfil: null, ot: false, pvs: [], cots: [], invs: [], arch: [], hist: [], perfiles: {}, mis: [], aut: [], sel: null, tab: 'pv', busy: false, urls: {}, booted: null };
@@ -34,7 +34,7 @@ document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click'
   try { localStorage.setItem('pv_pick', pick); } catch {}
 }));
 try { const p = localStorage.getItem('pv_pick'); if (p) document.querySelector(`[data-pick="${p}"]`)?.click(); } catch {}
-// Enlaces directos: …/postventa-promet/#promet y …/postventa-promet/#subcontratista
+// Enlaces directos: …/#promet y …/#subcontratista
 const hashPick = { '#promet': 'ot', '#subcontratista': 'sub' }[location.hash.toLowerCase()];
 if (hashPick) document.querySelector(`[data-pick="${hashPick}"]`)?.click();
 
