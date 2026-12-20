@@ -39,19 +39,32 @@ if (hashPick) document.querySelector(`[data-pick="${hashPick}"]`)?.click();
 
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault();
-  const email = $('#lEmail').value.trim().toLowerCase(); if (!email) return;
-  $('#lSend').disabled = true;
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+  const email = $('#lEmail').value.trim().toLowerCase(), password = $('#lPass').value;
+  if (!email || !password) return;
+  $('#lSend').disabled = true; $('#lMsg').hidden = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
   $('#lSend').disabled = false;
-  const m = $('#lMsg'); m.hidden = false;
-  if (error) { m.textContent = 'No se pudo enviar el correo: ' + errMsg(error); return; }
-  m.textContent = `Te enviamos un enlace de acceso a ${email}. Ábrelo desde este mismo dispositivo. Revisa también la carpeta de spam.`;
-  $('#fCode').hidden = false;
+  if (error) {
+    const m = $('#lMsg'); m.hidden = false;
+    m.textContent = /invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : /banned/i.test(error.message) ? 'Tu cuenta está desactivada. Habla con el administrador de Promet.' : 'No se pudo ingresar: ' + errMsg(error);
+    $('#lPass').value = ''; $('#lPass').focus();
+  }
 });
-$('#fCode').addEventListener('submit', async e => {
+
+// Cambiar mi contraseña
+const dlgPw = $('#dlgPw');
+$('#btnPw').addEventListener('click', () => { $('#fPw').reset(); dlgPw.showModal(); $('#pw1').focus(); });
+$('#pwCancel').addEventListener('click', () => dlgPw.close());
+$('#fPw').addEventListener('submit', async e => {
   e.preventDefault();
-  const { error } = await sb.auth.verifyOtp({ email: $('#lEmail').value.trim().toLowerCase(), token: $('#lCode').value.trim(), type: 'email' });
-  if (error) toast('Código inválido o vencido: ' + errMsg(error));
+  const a = $('#pw1').value, b = $('#pw2').value;
+  if (a.length < 8) return toast('Mínimo 8 caracteres.');
+  if (a !== b) return toast('Las contraseñas no coinciden.');
+  $('#pwSave').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  $('#pwSave').disabled = false;
+  if (error) return toast('No se cambió: ' + errMsg(error));
+  dlgPw.close(); toast('Contraseña actualizada ✓');
 });
 const salir = async () => { await sb.auth.signOut(); location.reload(); };
 $('#btnOut').addEventListener('click', salir);
@@ -75,7 +88,8 @@ async function boot(user) {
   $('#whoName').textContent = (p.nombre || p.email) + (p.empresa ? ' · ' + p.empresa : '');
   $('#appTitle').textContent = S.ot ? 'Postventa · Oficina técnica' : 'Portal subcontratistas';
   $('#appSub').textContent = S.ot ? 'Requerimientos, invitaciones a cotizar, aprobación, ejecución y recepción. Ves todo el historial.' : `Postventas a las que ${p.empresa || 'tu empresa'} fue invitada a cotizar. Solo tú ves tus cotizaciones.`;
-  $('#btnNew').hidden = !S.ot; $('#tabs').hidden = !S.ot; $('#csvWrap').hidden = !S.ot;
+  S.admin = S.ot && !!p.admin;
+  $('#btnNew').hidden = !S.ot; $('#tabs').hidden = !S.admin; $('#csvWrap').hidden = !S.ot;
   if (!S.ot) $('#q').placeholder = 'Buscar folio, proyecto, módulo';
   show('app');
   await loadAll();
@@ -90,7 +104,7 @@ async function loadAll() {
     sb.from('historial').select('*').order('t'),
     sb.from('perfiles').select('id,email,nombre,empresa,rol'),
     S.ot ? sb.from('invitaciones').select('*') : Promise.resolve({ data: [] }),
-    S.ot ? sb.from('usuarios_autorizados').select('*').order('creado_at', { ascending: false }) : Promise.resolve({ data: [] }),
+    S.admin ? sb.from('usuarios_autorizados').select('*').order('creado_at', { ascending: false }) : Promise.resolve({ data: [] }),
     S.ot ? Promise.resolve({ data: [] }) : sb.rpc('mis_cotizaciones')
   ];
   const r = await Promise.all(qs);
@@ -98,6 +112,7 @@ async function loadAll() {
   [S.pvs, S.cots, S.arch, S.hist] = r.slice(0, 4).map(x => x.data || []);
   S.perfiles = Object.fromEntries((r[4].data || []).map(p => [p.id, p]));
   S.invs = r[5].data || []; S.aut = r[6].data || []; S.mis = r[7].data || [];
+  if (S.admin && S.tab === 'users') await loadCuentas();
   if (S.sel && !S.pvs.some(p => p.id === S.sel)) S.sel = null;
   lastDetail = ''; render();
 }
@@ -246,7 +261,7 @@ function renderDetail() {
     const libres = subs().filter(s => !inv.includes(s.id));
     h += `<h3>Subcontratos invitados a cotizar <small>${inv.length}</small></h3>
     <div class="tags">${inv.length ? inv.map(id => `<span class="chip">${esc(empresa(id))}${cots.some(c => c.subcontrato_id === id) ? ' · cotizó' : ''}</span>`).join('') : '<span class="hint">Ninguno todavía. Invita al menos uno para que pueda ver la postventa y cotizar.</span>'}</div>
-    ${abierta ? (libres.length ? `<div class="f2" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Invitar subcontrato<select id="invSel">${libres.map(s => `<option value="${esc(s.id)}">${esc(empresa(s.id))} (${esc(s.email)})</option>`).join('')}</select></label><button class="pri" data-act="invite" type="button">Invitar</button></div>` : `<p class="hint">${subs().length ? 'Todos los subcontratos habilitados ya están invitados.' : 'No hay subcontratos habilitados. Autorízalos en la pestaña Usuarios; aparecen aquí después de su primer ingreso.'}</p>`) : ''}`;
+    ${abierta ? (libres.length ? `<div class="f2" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Invitar subcontrato<select id="invSel">${libres.map(s => `<option value="${esc(s.id)}">${esc(empresa(s.id))} (${esc(s.email)})</option>`).join('')}</select></label><button class="pri" data-act="invite" type="button">Invitar</button></div>` : `<p class="hint">${subs().length ? 'Todos los subcontratos habilitados ya están invitados.' : 'No hay subcontratos con cuenta. El administrador los crea en la pestaña Usuarios.'}</p>`) : ''}`;
   }
 
   h += `<h3>${S.ot ? 'Cotizaciones' : 'Mi cotización'} <small>${cots.length} ${S.ot ? 'recibida(s)' : ''}</small></h3>
@@ -285,7 +300,7 @@ function renderDetail() {
 
 function helpOT() {
   return `<h2>Cómo funciona</h2><ol class="hint" style="font-size:15px;color:var(--ink);padding-left:20px">
-  <li><b>Usuarios:</b> autoriza el correo de cada subcontrato en la pestaña Usuarios. Al entrar por primera vez queda habilitado.</li>
+  <li><b>Usuarios:</b> el administrador crea la cuenta de cada subcontrato (correo y contraseña) en la pestaña Usuarios.</li>
   <li><b>Requerimiento:</b> registra la falla con fotos. Se asigna folio automático.</li>
   <li><b>Invitar:</b> elige qué subcontratos cotizan. Solo ellos ven esa postventa.</li>
   <li><b>Aprobar:</b> compara cotizaciones y aprueba una o rechaza con motivo. Las demás quedan no adjudicadas.</li>
@@ -301,21 +316,42 @@ function helpSub() {
   <p class="hint">Tus cotizaciones las ve solo Promet. Los otros subcontratos no ven tus montos.</p>`;
 }
 
+async function fn(body) {
+  const { data, error } = await sb.functions.invoke('admin-usuarios', { body });
+  if (error) { let m = errMsg(error); try { const j = await error.context.json(); if (j?.error) m = j.error; } catch {} throw new Error(m); }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+S.cuentas = null;
+async function loadCuentas() {
+  try { S.cuentas = (await fn({ accion: 'listar' })).cuentas || []; }
+  catch (e) { S.cuentas = []; toast('No se pudieron leer las cuentas: ' + errMsg(e)); }
+}
+const genPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = crypto.getRandomValues(new Uint32Array(10)); return [...a].map(n => c[n % c.length]).join(''); };
+
 function renderUsers() {
   const el = $('#viewUsers');
-  const porEmail = Object.fromEntries(Object.values(S.perfiles).map(p => [p.email, p]));
-  const sinRol = Object.values(S.perfiles).filter(p => !p.rol);
+  if (S.cuentas == null) { el.innerHTML = '<p class="empty">Cargando cuentas…</p>'; return; }
+  const conCuenta = new Set(S.cuentas.map(c => c.email));
+  const sinCuenta = S.aut.filter(a => !conCuenta.has(a.email));
+  const cuentas = [...S.cuentas].sort((a, b) => (b.admin - a.admin) || ((a.rol || 'z').localeCompare(b.rol || 'z')) || (a.empresa || a.email).localeCompare(b.empresa || b.email));
+  const estado = c => c.bloqueado ? '<span class="chip rechazada">Desactivada</span>' : !c.rol ? '<span class="chip">Sin acceso</span>' : '<span class="chip aprobada">Activa</span>';
+  const rolTxt = c => c.admin ? 'Administrador' : c.rol === 'ot' ? 'Promet' : c.rol === 'sub' ? 'Subcontratista' : '—';
   el.innerHTML = `<div class="grid" style="padding:0">
-  <section><h2 style="margin:0 0 6px;font-size:26px">Autorizar usuario</h2><p class="hint">Autoriza el correo y envíale la dirección de esta app. Entra con un enlace a su correo, sin contraseña.</p>
-    <div class="card"><div class="f2"><label>Correo *<input id="uEmail" type="email"></label><label>Rol<select id="uRol"><option value="sub">Subcontratista</option><option value="ot">Promet · oficina técnica</option></select></label>
-    <label>Nombre de contacto<input id="uNombre"></label><label>Empresa<input id="uEmpresa" placeholder="Razón social o nombre de fantasía"></label></div>
-    <button class="pri" data-uact="add" type="button">Autorizar</button></div>
-    ${sinRol.length ? `<h3>Solicitudes de acceso <small>ingresaron sin estar autorizados</small></h3>${sinRol.map(p => `<div class="card r1"><span>${esc(p.email)}</span><span class="acts" style="margin:0"><button data-uact="quick" data-email="${esc(p.email)}" data-rol="sub" type="button">Autorizar como subcontratista</button></span></div>`).join('')}` : ''}
+  <section>${S.cred ? `<div class="card ok" style="margin-bottom:16px"><b>${S.cred.nuevo ? 'Cuenta creada' : 'Contraseña cambiada'}: entrega estos datos</b><p style="margin:6px 0">Correo: <b>${esc(S.cred.email)}</b><br>Contraseña: <b style="font-family:ui-monospace,monospace">${esc(S.cred.pw)}</b></p><p class="hint">No se vuelve a mostrar. Cópiala antes de cerrar.</p><div class="acts"><button class="pri" type="button" data-uact="copy">Copiar datos de ingreso</button><button type="button" data-uact="cred-ok">Listo</button></div></div>` : ''}<h2 style="margin:0 0 6px;font-size:26px">Crear cuenta</h2><p class="hint">Crea la cuenta y entrégale al usuario su correo y contraseña. Puede cambiarla después desde “Cambiar contraseña”.</p>
+    <div class="card"><div class="f2"><label>Correo *<input id="uEmail" type="email" autocomplete="off"></label><label>Tipo de usuario<select id="uRol"><option value="sub">Subcontratista</option><option value="ot">Promet · oficina técnica</option></select></label>
+    <label>Nombre de contacto<input id="uNombre" autocomplete="off"></label><label>Empresa<input id="uEmpresa" placeholder="Razón social o nombre de fantasía" autocomplete="off"></label></div>
+    <label>Contraseña inicial * (mínimo 8)</label><div class="pwrow"><input id="uPass" type="text" autocomplete="off" spellcheck="false"><button type="button" data-uact="gen">Generar</button></div>
+    <div class="acts"><button class="pri" data-uact="crear" type="button">Crear cuenta</button></div></div>
+    ${sinCuenta.length ? `<h3>Autorizados sin cuenta <small>${sinCuenta.length}</small></h3>${sinCuenta.map(a => `<div class="card r1"><span>${esc(a.email)}<span class="hint"> · ${a.rol === 'ot' ? 'Promet' : 'Subcontratista'}${a.empresa ? ' · ' + esc(a.empresa) : ''}</span></span><button type="button" data-uact="prefill" data-email="${esc(a.email)}" data-rol="${esc(a.rol)}" data-nombre="${esc(a.nombre || '')}" data-empresa="${esc(a.empresa || '')}">Crear su cuenta</button></div>`).join('')}` : ''}
   </section>
-  <section><h3 style="margin-top:0">Usuarios autorizados <small>${S.aut.length}</small></h3>
-    <div style="overflow-x:auto"><table><thead><tr><th>Correo</th><th>Empresa / nombre</th><th>Rol</th><th>Estado</th><th></th></tr></thead><tbody>
-    ${S.aut.map(a => `<tr><td>${esc(a.email)}</td><td>${esc(a.empresa || '')}${a.nombre ? '<div class="hint">' + esc(a.nombre) + '</div>' : ''}</td><td>${a.rol === 'ot' ? 'Promet' : 'Subcontratista'}</td><td>${porEmail[a.email] ? 'Activo' : '<span class="hint">Pendiente de primer ingreso</span>'}</td><td>${a.email === S.email ? '' : `<button class="link" data-uact="del" data-email="${esc(a.email)}" type="button">Quitar acceso</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Aún no hay usuarios autorizados. Tú entraste como primer usuario de oficina técnica.</td></tr>'}
+  <section><h3 style="margin-top:0">Cuentas <small>${cuentas.length} · ${cuentas.filter(c => c.rol === 'sub' && !c.bloqueado).length} subcontratistas activos</small></h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Usuario</th><th>Tipo</th><th>Último ingreso</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+    ${cuentas.map(c => `<tr><td><b>${esc(c.empresa || c.nombre || c.email)}</b><div class="hint">${esc(c.email)}${c.nombre && c.empresa ? ' · ' + esc(c.nombre) : ''}</div></td><td>${esc(rolTxt(c))}</td><td>${c.ultimo_ingreso ? esc(fdt(c.ultimo_ingreso)) : '<span class="hint">Nunca</span>'}</td><td>${estado(c)}</td>
+      <td>${c.email === S.email ? '<span class="hint">Tu cuenta</span>' : `<div class="acts" style="margin:0"><button class="link" data-uact="clave" data-email="${esc(c.email)}" type="button">Cambiar contraseña</button>${c.bloqueado || !c.rol ? `<button class="link" data-uact="reactivar" data-email="${esc(c.email)}" data-rol="${esc(c.rol || 'sub')}" type="button">Reactivar</button>` : `<button class="link" data-uact="desactivar" data-email="${esc(c.email)}" type="button" style="color:var(--red)">Desactivar</button>`}</div>
+      <div class="pwrow" data-pwfor="${esc(c.email)}" hidden style="margin-top:6px"><input type="text" placeholder="Nueva contraseña" autocomplete="off" spellcheck="false"><button type="button" data-uact="clave-ok" data-email="${esc(c.email)}">Guardar</button></div>`}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Sin cuentas.</td></tr>'}
     </tbody></table></div>
+    <p class="hint">Desactivar bloquea el ingreso y quita el acceso a los datos; su historial se conserva.</p>
   </section></div>`;
 }
 
@@ -328,7 +364,7 @@ function render() {
 // ---------- eventos ----------
 $('#list').addEventListener('click', e => { const b = e.target.closest('.item'); if (!b) return; S.sel = b.dataset.id; lastDetail = ''; render(); if (matchMedia('(max-width:900px)').matches) $('#detail').scrollIntoView({ behavior: 'smooth' }); });
 $('#q').addEventListener('input', renderList); $('#fEstado').addEventListener('change', renderList);
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b)); lastDetail = ''; render(); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b)); lastDetail = ''; render(); if (S.tab === 'users') loadCuentas().then(render); });
 
 const dlg = $('#dlgNew');
 $('#btnNew').addEventListener('click', () => { if (!$('#nFecha').value) $('#nFecha').value = today(); dlg.showModal(); $('#nProyecto').focus(); });
@@ -396,14 +432,29 @@ $('#detail').addEventListener('click', async e => {
 $('#viewUsers').addEventListener('click', async e => {
   const b = e.target.closest('[data-uact]'); if (!b || S.busy) return;
   const val = id => (document.getElementById(id)?.value || '').trim();
-  if (b.dataset.uact === 'add') {
-    const email = val('uEmail').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Correo inválido.');
-    await run(() => sb.from('usuarios_autorizados').upsert({ email, rol: val('uRol'), nombre: val('uNombre') || null, empresa: val('uEmpresa') || null }), 'Usuario autorizado');
-  } else if (b.dataset.uact === 'quick') {
-    await run(() => sb.from('usuarios_autorizados').upsert({ email: b.dataset.email, rol: b.dataset.rol }), 'Usuario autorizado');
-  } else if (b.dataset.uact === 'del') {
-    await run(() => sb.from('usuarios_autorizados').delete().eq('email', b.dataset.email), 'Acceso quitado');
+  const act = b.dataset.uact, email = b.dataset.email;
+  const go = (body, ok) => run(() => fn(body), ok);
+  if (act === 'gen') { $('#uPass').value = genPw(); return; }
+  if (act === 'copy') { const t = `Postventa Promet\nIngreso: https://lraggivalenzuela-alt.github.io/postventa/${S.cred.rol === 'ot' ? '#promet' : '#subcontratista'}\nCorreo: ${S.cred.email}\nContraseña: ${S.cred.pw}`; try { await navigator.clipboard.writeText(t); toast('Copiado: pégalo en un correo o WhatsApp'); } catch { toast('No se pudo copiar'); } return; }
+  if (act === 'cred-ok') { S.cred = null; render(); return; }
+  if (act === 'prefill') { $('#uEmail').value = email; $('#uRol').value = b.dataset.rol; $('#uNombre').value = b.dataset.nombre; $('#uEmpresa').value = b.dataset.empresa; $('#uPass').value = genPw(); $('#uEmail').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (act === 'crear') {
+    const em = val('uEmail').toLowerCase(), pw = val('uPass'), rol = val('uRol');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Correo inválido.');
+    if (pw.length < 8) return toast('La contraseña debe tener al menos 8 caracteres.');
+    if (await go({ accion: 'crear', email: em, password: pw, rol, nombre: val('uNombre'), empresa: val('uEmpresa') }, 'Cuenta creada')) {
+      S.cred = { email: em, pw, nuevo: true, rol }; render();
+      ['uEmail', 'uNombre', 'uEmpresa', 'uPass'].forEach(i => { const x = document.getElementById(i); if (x) x.value = ''; });
+    }
   }
+  else if (act === 'clave') { const row = document.querySelector(`[data-pwfor="${CSS.escape(email)}"]`); if (row) { row.hidden = !row.hidden; const i = row.querySelector('input'); if (!i.value) i.value = genPw(); i.focus(); } }
+  else if (act === 'clave-ok') {
+    const pw = document.querySelector(`[data-pwfor="${CSS.escape(email)}"] input`)?.value.trim() || '';
+    if (pw.length < 8) return toast('Mínimo 8 caracteres.');
+    if (await go({ accion: 'clave', email, password: pw }, 'Contraseña cambiada')) { S.cred = { email, pw, nuevo: false, rol: (S.cuentas || []).find(c => c.email === email)?.rol }; render(); }
+  }
+  else if (act === 'desactivar') await go({ accion: 'desactivar', email }, 'Cuenta desactivada');
+  else if (act === 'reactivar') await go({ accion: 'reactivar', email, rol: b.dataset.rol }, 'Cuenta reactivada');
 });
 
 $('#copyCsv').addEventListener('click', async () => {

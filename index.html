@@ -113,7 +113,9 @@ dialog h2{margin:0;font-size:26px;line-height:1.1}
 .role[aria-pressed=true]{border-color:var(--co2);background:var(--zone)}
 .role.r-sub[aria-pressed=true]{border-color:var(--ink)}
 .lbox{max-width:820px;margin-top:20px}
-.lbox form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;max-width:560px}
+.lbox form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;max-width:720px}
+@media(max-width:600px){.lbox form{grid-template-columns:minmax(0,1fr)}}
+.pwrow{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.pwrow input{flex:1 1 180px;width:auto}
 .msg{margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--zone);max-width:560px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
@@ -133,16 +135,13 @@ dialog h2{margin:0;font-size:26px;line-height:1.1}
       <button class="role r-sub" type="button" data-pick="sub" aria-pressed="false"><b>Subcontratista</b><span>Ve solo las postventas a las que lo invitaron, carga su cotización e informa la ejecución.</span></button>
     </div>
     <div class="lbox">
-      <form id="fLogin">
-        <label>Correo<input id="lEmail" type="email" autocomplete="email" required placeholder="nombre@empresa.cl"></label>
-        <button class="pri" id="lSend" type="submit">Enviar enlace</button>
+      <form id="fLogin" class="lform">
+        <label>Correo<input id="lEmail" type="email" autocomplete="username" required placeholder="nombre@empresa.cl"></label>
+        <label>Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label>
+        <button class="pri" id="lSend" type="submit">Ingresar</button>
       </form>
       <div id="lMsg" class="msg" hidden></div>
-      <form id="fCode" hidden style="margin-top:12px">
-        <label>¿Te llegó un código de 6 dígitos? Ingrésalo aquí<input id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
-        <button type="submit">Entrar</button>
-      </form>
-      <p class="hint" style="margin-top:16px;max-width:60ch">Sin contraseñas: te enviamos un enlace de acceso a tu correo. Lo que puedes ver lo define el correo que oficina técnica autorizó, no la opción que elijas arriba.</p>
+      <p class="hint" style="margin-top:16px;max-width:60ch">Las cuentas las crea el administrador de Promet. ¿Olvidaste tu contraseña o no tienes cuenta? Pídesela al administrador. Lo que puedes ver lo define tu cuenta, no la opción que elijas arriba.</p>
     </div>
   </main>
 </section>
@@ -152,7 +151,7 @@ dialog h2{margin:0;font-size:26px;line-height:1.1}
   <header class="strip"><div class="wrap"><h1>Postventa Promet</h1></div></header>
   <main class="wrap">
     <h2 style="margin:0 0 8px;font-size:24px">Tu cuenta aún no está habilitada</h2>
-    <p style="max-width:60ch">Ingresaste como <b id="pEmail"></b>, pero ese correo no está autorizado. Pide a oficina técnica de Promet que lo autorice y vuelve a entrar.</p>
+    <p style="max-width:60ch">Ingresaste como <b id="pEmail"></b>, pero esa cuenta no está habilitada. Pide al administrador de Promet que la active y vuelve a entrar.</p>
     <div class="acts"><button id="pRetry" class="pri" type="button">Ya me autorizaron</button><button id="pOut" type="button">Salir</button></div>
   </main>
 </section>
@@ -162,7 +161,7 @@ dialog h2{margin:0;font-size:26px;line-height:1.1}
   <header class="strip">
     <div class="wrap top">
       <div>
-        <div class="who"><span id="whoName"></span><button class="ghost" id="btnRefresh" type="button">Actualizar</button><button class="ghost" id="btnOut" type="button">Salir</button></div>
+        <div class="who"><span id="whoName"></span><button class="ghost" id="btnRefresh" type="button">Actualizar</button><button class="ghost" id="btnPw" type="button">Cambiar contraseña</button><button class="ghost" id="btnOut" type="button">Salir</button></div>
         <h1 id="appTitle">Postventa</h1>
         <p id="appSub"></p>
       </div>
@@ -213,6 +212,14 @@ dialog h2{margin:0;font-size:26px;line-height:1.1}
     <label>Descripción de la falla *<textarea id="nDesc" required></textarea></label>
     <label>Fotos / documentos<input id="nFiles" type="file" multiple accept="image/*,application/pdf"></label>
     <div class="acts"><button class="pri" id="nSave" type="submit">Registrar</button><button type="button" id="nCancel">Cancelar</button></div>
+  </form>
+</dialog>
+<dialog id="dlgPw">
+  <form id="fPw">
+    <h2>Cambiar mi contraseña</h2>
+    <label>Nueva contraseña (mínimo 8 caracteres)<input id="pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Repetir contraseña<input id="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <div class="acts"><button class="pri" id="pwSave" type="submit">Guardar</button><button type="button" id="pwCancel">Cancelar</button></div>
   </form>
 </dialog>
 <datalist id="dlProy"></datalist>
