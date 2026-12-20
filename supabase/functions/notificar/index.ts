@@ -135,8 +135,20 @@ async function enviar(m: Mensaje) {
     return;
   }
   const port = Number(env("SMTP_PORT") || 465);
-  const t = nodemailer.createTransport({ host: env("SMTP_HOST") || "smtp.gmail.com", port, secure: port === 465, auth: { user: env("SMTP_USER"), pass: env("SMTP_PASS") } });
-  await t.sendMail({ from: `"${NOMBRE}" <${env("SMTP_USER")}>`, to: m.to, bcc: m.bcc.length ? m.bcc : undefined, replyTo: replyTo || undefined, subject: m.subject, html: m.html });
+  const t = nodemailer.createTransport({ host: env("SMTP_HOST") || "smtp.gmail.com", port, secure: port === 465, auth: { user: env("SMTP_USER").toLowerCase(), pass: env("SMTP_PASS").replace(/\s+/g, "") } });
+  try {
+    await t.sendMail({ from: `"${NOMBRE}" <${env("SMTP_USER")}>`, to: m.to, bcc: m.bcc.length ? m.bcc : undefined, replyTo: replyTo || undefined, subject: m.subject, html: m.html });
+  } catch (e) {
+    // Diagnóstico sin revelar los secretos: solo dice si el formato es el esperado
+    if (/535|Invalid login/i.test(String((e as Error)?.message))) {
+      const u = env("SMTP_USER").toLowerCase(), p = env("SMTP_PASS").replace(/\s+/g, "");
+      const avisos = [];
+      if (!/^[^@\s]+@(gmail|googlemail)\.com$/.test(u)) avisos.push("SMTP_USER no es una dirección @gmail.com completa");
+      if (!/^[a-z]{16}$/i.test(p)) avisos.push(`SMTP_PASS no tiene el formato de contraseña de aplicación (16 letras; la cargada tiene ${p.length} caracteres${/[^a-z]/i.test(p) ? " e incluye números o símbolos" : ""})`);
+      throw new Error("Gmail rechazó el acceso. " + (avisos.length ? avisos.join(". ") + "." : "El formato está bien: la contraseña de aplicación no corresponde a esa cuenta, fue revocada, o falta la verificación en 2 pasos."));
+    }
+    throw e;
+  }
 }
 
 Deno.serve(async (req) => {
