@@ -8,7 +8,7 @@ requerimiento → invitación a subcontratos → cotización → aprobación/rec
 | Ingreso | Qué ve | Qué puede hacer |
 |---|---|---|
 | **Promet (oficina técnica)** | Todo: postventas, todas las cotizaciones, historial completo | Crear requerimientos, invitar subcontratos, aprobar/rechazar, recepcionar, anular. El administrador además gestiona las cuentas |
-| **Subcontratista** | Solo postventas a las que fue invitado (y deja de verlas si se adjudican a otro). Solo sus propias cotizaciones y notas | Enviar cotización con respaldo, iniciar ejecución e informar término (si se le adjudicó) |
+| **Subcontratista** | Todos los requerimientos abiertos a cotización (deja de verlos si se adjudican a otro) y los que se le adjudicaron. Solo sus propias cotizaciones y notas | Enviar cotización con respaldo, iniciar ejecución e informar término (si se le adjudicó) |
 
 El rol lo define la cuenta en el servidor, no el botón que elija el usuario al entrar.
 Las reglas están en la base de datos (Row Level Security), así que no se pueden saltar desde el navegador.

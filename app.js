@@ -87,7 +87,7 @@ async function boot(user) {
   document.body.classList.toggle('sub', !S.ot);
   $('#whoName').textContent = (p.nombre || p.email) + (p.empresa ? ' · ' + p.empresa : '');
   $('#appTitle').textContent = S.ot ? 'Postventa · Oficina técnica' : 'Portal subcontratistas';
-  $('#appSub').textContent = S.ot ? 'Requerimientos, invitaciones a cotizar, aprobación, ejecución y recepción. Ves todo el historial.' : `Postventas a las que ${p.empresa || 'tu empresa'} fue invitada a cotizar. Solo tú ves tus cotizaciones.`;
+  $('#appSub').textContent = S.ot ? 'Requerimientos, cotizaciones, aprobación, ejecución y recepción. Ves todo el historial.' : `Requerimientos abiertos para cotizar y el estado de las cotizaciones de ${p.empresa || 'tu empresa'}. Solo tú y Promet ven tus montos.`;
   S.admin = S.ot && !!p.admin;
   $('#btnNew').hidden = !S.ot; $('#tabs').hidden = !S.admin; $('#csvWrap').hidden = !S.ot;
   if (!S.ot) $('#q').placeholder = 'Buscar folio, proyecto, módulo';
@@ -103,7 +103,7 @@ async function loadAll() {
     sb.from('archivos').select('*').order('creado_at'),
     sb.from('historial').select('*').order('t'),
     sb.from('perfiles').select('id,email,nombre,empresa,rol'),
-    S.ot ? sb.from('invitaciones').select('*') : Promise.resolve({ data: [] }),
+    Promise.resolve({ data: [] }),
     S.admin ? sb.from('usuarios_autorizados').select('*').order('creado_at', { ascending: false }) : Promise.resolve({ data: [] }),
     S.ot ? Promise.resolve({ data: [] }) : sb.rpc('mis_cotizaciones')
   ];
@@ -198,7 +198,7 @@ function renderList() {
       <div class="d">${esc(r.descripcion)}</div>
       <div class="meta"><span>${esc(r.categoria || '')}</span><span>${d == null ? '' : d + ' días' + (r.estado === 'cerrada' ? ' al cierre' : ' abierta')}</span>${S.ot && r.subcontrato_id ? `<span>${esc(empresa(r.subcontrato_id))}</span>` : ''}${r.monto_aprobado ? `<span>${esc(clp(r.monto_aprobado))}</span>` : ''}</div>
     </button>`;
-  }).join('') : `<div class="empty">${S.pvs.length ? 'Ninguna postventa coincide con el filtro.' : S.ot ? 'Aún no hay postventas. Registra la primera con “Nuevo requerimiento”.' : 'Aún no tienes postventas para cotizar. Oficina técnica de Promet te invitará cuando haya una.'}</div>`;
+  }).join('') : `<div class="empty">${S.pvs.length ? 'Ninguna postventa coincide con el filtro.' : S.ot ? 'Aún no hay postventas. Registra la primera con “Nuevo requerimiento”.' : 'No hay requerimientos abiertos para cotizar en este momento.'}</div>`;
   $('#dlProy').innerHTML = [...new Set(S.pvs.map(r => r.proyecto).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join('');
   $('#misCots').innerHTML = !S.ot && S.mis.length ? `<h3>Mis cotizaciones <small>${S.mis.length}</small></h3><div style="overflow-x:auto"><table><thead><tr><th>Folio</th><th>Postventa</th><th>Monto</th><th>Estado</th></tr></thead><tbody>${S.mis.map(c => `<tr><td>${esc(c.folio)}</td><td>${esc(c.proyecto)} · ${esc(c.modulo)}</td><td>${esc(clp(c.monto))}</td><td><span class="chip ${esc(c.estado)}">${esc(c.estado === 'pendiente' ? 'En revisión' : c.estado === 'aprobada' ? 'Aprobada' : 'Rechazada')}</span>${c.decision_obs ? `<div class="hint">${esc(c.decision_obs)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
 }
@@ -256,12 +256,9 @@ function renderDetail() {
   <h3>Respaldo del requerimiento</h3>${fileBtns(S.arch.filter(a => a.postventa_id === r.id && a.tipo === 'requerimiento')) || '<p class="hint">Sin archivos adjuntos.</p>'}
   ${S.ot && !['cerrada', 'anulada'].includes(r.estado) ? `<div class="f2"><label>Agregar fotos / documentos<input id="addFiles" type="file" multiple accept="image/*,application/pdf"></label></div><button data-act="addfiles" type="button">Adjuntar</button>` : ''}`;
 
-  if (S.ot) {
-    const inv = S.invs.filter(i => i.postventa_id === r.id).map(i => i.subcontrato_id);
-    const libres = subs().filter(s => !inv.includes(s.id));
-    h += `<h3>Subcontratos invitados a cotizar <small>${inv.length}</small></h3>
-    <div class="tags">${inv.length ? inv.map(id => `<span class="chip">${esc(empresa(id))}${cots.some(c => c.subcontrato_id === id) ? ' · cotizó' : ''}</span>`).join('') : '<span class="hint">Ninguno todavía. Invita al menos uno para que pueda ver la postventa y cotizar.</span>'}</div>
-    ${abierta ? (libres.length ? `<div class="f2" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Invitar subcontrato<select id="invSel">${libres.map(s => `<option value="${esc(s.id)}">${esc(empresa(s.id))} (${esc(s.email)})</option>`).join('')}</select></label><button class="pri" data-act="invite" type="button">Invitar</button></div>` : `<p class="hint">${subs().length ? 'Todos los subcontratos habilitados ya están invitados.' : 'No hay subcontratos con cuenta. El administrador los crea en la pestaña Usuarios.'}</p>`) : ''}`;
+  if (S.ot && abierta) {
+    const subsAct = subs();
+    h += `<p class="hint" style="margin-top:14px">Abierta a cotización: la ven los ${subsAct.length} subcontratistas con cuenta activa. ${cots.length ? cots.length + ' ya cotizaron.' : 'Ninguno ha cotizado aún.'}</p>`;
   }
 
   h += `<h3>${S.ot ? 'Cotizaciones' : 'Mi cotización'} <small>${cots.length} ${S.ot ? 'recibida(s)' : ''}</small></h3>
@@ -302,14 +299,14 @@ function helpOT() {
   return `<h2>Cómo funciona</h2><ol class="hint" style="font-size:15px;color:var(--ink);padding-left:20px">
   <li><b>Usuarios:</b> el administrador crea la cuenta de cada subcontrato (correo y contraseña) en la pestaña Usuarios.</li>
   <li><b>Requerimiento:</b> registra la falla con fotos. Se asigna folio automático.</li>
-  <li><b>Invitar:</b> elige qué subcontratos cotizan. Solo ellos ven esa postventa.</li>
+  <li><b>Cotizaciones:</b> todos los subcontratistas con cuenta activa ven los requerimientos abiertos y envían su cotización. Ninguno ve los montos de otro.</li>
   <li><b>Aprobar:</b> compara cotizaciones y aprueba una o rechaza con motivo. Las demás quedan no adjudicadas.</li>
   <li><b>Ejecución y recepción:</b> el subcontrato informa el término con fotos; tú das la recepción conforme o la observas.</li></ol>
   <p class="hint">Todo queda en el historial con fecha y responsable, y no se puede borrar.</p>`;
 }
 function helpSub() {
   return `<h2>Bienvenido</h2><ol class="hint" style="font-size:15px;color:var(--ink);padding-left:20px">
-  <li>Aquí aparecen las postventas a las que Promet te invitó a cotizar.</li>
+  <li>Aquí aparecen todos los requerimientos de Promet abiertos a cotización.</li>
   <li>Abre una, revisa fotos y descripción, y envía tu cotización con su respaldo (PDF o foto).</li>
   <li>Si te la adjudican, registra el inicio y luego informa el término con fotos del trabajo terminado.</li>
   <li>Oficina técnica da la recepción conforme o te devuelve observaciones.</li></ol>
@@ -396,7 +393,6 @@ $('#detail').addEventListener('click', async e => {
   const num = s => s === '' ? null : +s;
 
   if (act === 'addfiles') { const fl = $('#addFiles').files; if (!fl.length) return toast('Elige archivos primero.'); await run(() => upload(fl, r.id, 'requerimiento'), 'Archivos adjuntados'); }
-  else if (act === 'invite') { const id = val('invSel'); if (!id) return; await run(() => sb.from('invitaciones').insert({ postventa_id: r.id, subcontrato_id: id }), 'Subcontrato invitado'); }
   else if (act === 'quote') {
     const monto = val('qMonto'); if (monto === '' || isNaN(+monto)) return toast('Indica el monto.');
     const files = $('#qFile').files; const sub = S.ot ? val('qSubSel') : S.uid; if (!sub) return toast('Elige el subcontrato.');
