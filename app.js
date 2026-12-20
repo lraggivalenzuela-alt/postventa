@@ -21,6 +21,7 @@ const ESTADOS = { nuevo: 'Requerimiento', cotizacion: 'En cotización', rechazad
 const STEPS = [['nuevo', 'Requerimiento'], ['cotizacion', 'Cotización'], ['aprobada', 'Aprobación'], ['ejecucion', 'Ejecución'], ['recepcion', 'Recepción'], ['cerrada', 'Cerrada']];
 const CATS = ['Eléctrica', 'Sanitaria / gasfitería', 'Climatización', 'Estructura / anclajes', 'Revestimientos y terminaciones', 'Puertas y ventanas', 'Techumbre / filtraciones', 'Mobiliario / equipamiento', 'Otro'];
 const ABIERTOS = ['nuevo', 'cotizacion', 'rechazada'];
+const APP_URL = 'https://lraggivalenzuela-alt.github.io/postventa-promet/';
 $('#nCat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
 
 const S = { uid: null, email: '', perfil: null, ot: false, pvs: [], cots: [], invs: [], arch: [], hist: [], perfiles: {}, mis: [], aut: [], sel: null, tab: 'pv', busy: false, urls: {}, booted: null };
@@ -33,7 +34,7 @@ document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click'
   try { localStorage.setItem('pv_pick', pick); } catch {}
 }));
 try { const p = localStorage.getItem('pv_pick'); if (p) document.querySelector(`[data-pick="${p}"]`)?.click(); } catch {}
-// Enlaces directos: …/postventa/#promet y …/postventa/#subcontratista
+// Enlaces directos: …/postventa-promet/#promet y …/postventa-promet/#subcontratista
 const hashPick = { '#promet': 'ot', '#subcontratista': 'sub' }[location.hash.toLowerCase()];
 if (hashPick) document.querySelector(`[data-pick="${hashPick}"]`)?.click();
 
@@ -86,7 +87,8 @@ async function boot(user) {
   S.perfil = p; S.ot = p.rol === 'ot';
   document.body.classList.toggle('sub', !S.ot);
   $('#whoName').textContent = (p.nombre || p.email) + (p.empresa ? ' · ' + p.empresa : '');
-  $('#appTitle').textContent = S.ot ? 'Postventa · Oficina técnica' : 'Portal subcontratistas';
+  $('#appTitle').textContent = S.ot ? 'Oficina técnica' : 'Portal subcontratistas';
+  $('#appRole').textContent = S.ot ? (p.admin ? 'Promet · administrador' : 'Promet · oficina técnica') : 'Portal subcontratistas';
   $('#appSub').textContent = S.ot ? 'Requerimientos, cotizaciones, aprobación, ejecución y recepción. Ves todo el historial.' : `Requerimientos abiertos para cotizar y el estado de las cotizaciones de ${p.empresa || 'tu empresa'}. Solo tú y Promet ven tus montos.`;
   S.admin = S.ot && !!p.admin;
   $('#btnNew').hidden = !S.ot; $('#tabs').hidden = !S.admin; $('#csvWrap').hidden = !S.ot;
@@ -112,7 +114,7 @@ async function loadAll() {
   [S.pvs, S.cots, S.arch, S.hist] = r.slice(0, 4).map(x => x.data || []);
   S.perfiles = Object.fromEntries((r[4].data || []).map(p => [p.id, p]));
   S.invs = r[5].data || []; S.aut = r[6].data || []; S.mis = r[7].data || [];
-  if (S.admin && S.tab === 'users') await loadCuentas();
+  if (S.admin && S.tab === 'users') await Promise.all([loadCuentas(), loadCorreos()]);
   if (S.sel && !S.pvs.some(p => p.id === S.sel)) S.sel = null;
   lastDetail = ''; render();
 }
@@ -160,22 +162,22 @@ function renderKpis() {
     const cer = vivos.filter(r => r.estado === 'cerrada');
     const prom = cer.length ? Math.round(cer.reduce((s, r) => s + (dias(r) || 0), 0) / cer.length) : null;
     const desv = cer.reduce((s, r) => s + ((+r.costo_real || 0) - (+r.monto_aprobado || 0)), 0);
-    k = [[vivos.filter(r => r.estado !== 'cerrada').length, 'Abiertas'],
-      [S.cots.filter(c => c.estado === 'pendiente').length, 'Cotizaciones por aprobar'],
-      [vivos.filter(r => ['ejecucion', 'recepcion'].includes(r.estado)).length, 'En ejecución / recepción'],
-      [cer.length, 'Cerradas'],
+    k = [[vivos.filter(r => r.estado !== 'cerrada').length, 'Abiertas', '--s-esp'],
+      [S.cots.filter(c => c.estado === 'pendiente').length, 'Cotizaciones por aprobar', '--accent'],
+      [vivos.filter(r => ['ejecucion', 'recepcion'].includes(r.estado)).length, 'En ejecución / recepción', '--s-mant'],
+      [cer.length, 'Cerradas', '--s-disp'],
       [clp(vivos.reduce((s, r) => s + (+r.monto_aprobado || 0), 0)), 'Monto aprobado'],
       [prom == null ? '—' : prom + ' d', 'Días promedio al cierre'],
       [cer.length ? (desv > 0 ? '+' : '') + clp(desv) : '—', 'Costo real vs aprobado']];
   } else {
     const mias = S.pvs.filter(r => r.subcontrato_id === S.uid);
-    k = [[S.pvs.filter(r => ABIERTOS.includes(r.estado) && !mineCot(r.id).length).length, 'Por cotizar'],
-      [S.mis.filter(c => c.estado === 'pendiente').length, 'Cotizaciones en revisión'],
-      [mias.filter(r => ['aprobada', 'ejecucion', 'recepcion'].includes(r.estado)).length, 'Adjudicadas en curso'],
-      [mias.filter(r => r.estado === 'cerrada').length, 'Cerradas'],
+    k = [[S.pvs.filter(r => ABIERTOS.includes(r.estado) && !mineCot(r.id).length).length, 'Por cotizar', '--accent'],
+      [S.mis.filter(c => c.estado === 'pendiente').length, 'Cotizaciones en revisión', '--s-res'],
+      [mias.filter(r => ['aprobada', 'ejecucion', 'recepcion'].includes(r.estado)).length, 'Adjudicadas en curso', '--s-mant'],
+      [mias.filter(r => r.estado === 'cerrada').length, 'Cerradas', '--s-disp'],
       [clp(mias.reduce((s, r) => s + (+r.monto_aprobado || 0), 0)), 'Monto adjudicado']];
   }
-  $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('#kpis').innerHTML = k.map(([v, l, c]) => `<div class="kpi"${c ? ` style="--c:var(${c})"` : ''}><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 }
 
 function subEstado(r) {
@@ -324,6 +326,36 @@ async function loadCuentas() {
   try { S.cuentas = (await fn({ accion: 'listar' })).cuentas || []; }
   catch (e) { S.cuentas = []; toast('No se pudieron leer las cuentas: ' + errMsg(e)); }
 }
+S.resp = []; S.correos = []; S.notif = null;
+async function loadCorreos() {
+  const [r, c, n] = await Promise.all([
+    sb.from('correos_respaldo').select('*').order('creado_at'),
+    sb.from('correos').select('*').order('id', { ascending: false }).limit(30),
+    sb.functions.invoke('notificar', { body: {} }).catch(e => ({ error: e }))
+  ]);
+  if (r.error || c.error) toast('No se pudieron leer los correos: ' + errMsg(r.error || c.error));
+  S.resp = r.data || []; S.correos = c.data || []; S.notif = n.data || null;
+}
+const TIPO_CORREO = { requerimiento: 'Nuevo requerimiento', cotizacion: 'Cotización recibida', aprobacion: 'Aprobación', prueba: 'Prueba' };
+const EST_CORREO = { pendiente: 'En cola', enviando: 'Enviando', enviado: 'Enviado', error: 'Error', sin_destinatarios: 'Sin destinatarios' };
+function renderCorreos() {
+  const pend = S.correos.filter(c => ['pendiente', 'error', 'enviando'].includes(c.estado)).length;
+  const st = S.notif == null ? '<p class="hint">Revisando el servicio de envío…</p>'
+    : S.notif.configurado ? `<div class="card ok"><b>Envío activo</b> <span class="hint">· ${esc(S.notif.proveedor === 'microsoft365' ? 'Microsoft 365' : 'cuenta SMTP')}</span></div>`
+    : `<div class="card warn"><b>El envío de correos aún no está configurado.</b><p class="hint" style="margin-bottom:0">Los avisos se registran igual y quedan en cola${pend ? ` (${pend} pendiente${pend > 1 ? 's' : ''})` : ''}; se envían apenas se configure la cuenta de envío.</p></div>`;
+  const folio = id => S.pvs.find(p => p.id === id)?.folio || '';
+  return `<section class="sec"><h2>Correos automáticos</h2>
+  <p class="hint" style="max-width:80ch">Se envía un aviso cuando se crea un requerimiento y cuando llega una cotización (a la lista de respaldo), y cuando se aprueba una cotización (al subcontratista, con copia oculta a la lista de respaldo).</p>${st}
+  <div class="grid" style="padding:8px 0 0">
+  <section><h3 style="margin-top:8px">Lista de respaldo <small>${S.resp.filter(x => x.activo).length} activo(s)</small></h3>
+    <div class="card"><div class="f2"><label>Correo *<input id="rEmail" type="email" autocomplete="off" placeholder="nombre@promet.cl"></label><label>Nombre / cargo<input id="rNombre" autocomplete="off"></label></div><button class="pri" type="button" data-uact="resp-add">Agregar a la lista</button></div>
+    ${S.resp.length ? `<div class="tw"><table><tbody>${S.resp.map(x => `<tr><td><b>${esc(x.email)}</b>${x.nombre ? `<div class="hint" style="margin:0">${esc(x.nombre)}</div>` : ''}</td><td>${x.activo ? '<span class="chip aprobada">Recibe</span>' : '<span class="chip cerrada">Pausado</span>'}</td><td style="text-align:right;white-space:nowrap"><button class="link" type="button" data-uact="resp-toggle" data-email="${esc(x.email)}" data-on="${x.activo ? 1 : 0}">${x.activo ? 'Pausar' : 'Activar'}</button><button class="link" type="button" data-uact="resp-del" data-email="${esc(x.email)}" style="color:var(--danger)">Quitar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Aún no hay correos en la lista. Mientras esté vacía, los avisos de requerimiento y cotización no tienen a quién llegar.</p>'}
+    <div class="acts"><button type="button" data-uact="mail-test">Enviar correo de prueba</button><button type="button" data-uact="mail-retry">Reintentar pendientes</button></div>
+  </section>
+  <section><h3 style="margin-top:8px">Últimos avisos <small>${S.correos.length}</small></h3>
+    ${S.correos.length ? `<div class="tw"><table><thead><tr><th>Fecha</th><th>Aviso</th><th>Para</th><th>Estado</th></tr></thead><tbody>${S.correos.map(c => `<tr><td style="white-space:nowrap">${esc(fdt(c.creado_at))}</td><td>${esc(TIPO_CORREO[c.tipo] || c.tipo)}${folio(c.postventa_id) ? ` <span class="folio">${esc(folio(c.postventa_id))}</span>` : ''}</td><td class="hint" style="margin:0;overflow-wrap:anywhere">${esc((c.para || []).map(x => x.replace(/^cco:/, 'cco ')).join(', ') || '—')}</td><td><span class="chip ${esc(c.estado)}">${esc(EST_CORREO[c.estado] || c.estado)}</span>${c.error ? `<div class="hint" style="color:var(--danger)">${esc(c.error)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Aún no se ha generado ningún aviso.</p>'}
+  </section></div></section>`;
+}
 const genPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = crypto.getRandomValues(new Uint32Array(10)); return [...a].map(n => c[n % c.length]).join(''); };
 
 function renderUsers() {
@@ -349,7 +381,7 @@ function renderUsers() {
       <div class="pwrow" data-pwfor="${esc(c.email)}" hidden style="margin-top:6px"><input type="text" placeholder="Nueva contraseña" autocomplete="off" spellcheck="false"><button type="button" data-uact="clave-ok" data-email="${esc(c.email)}">Guardar</button></div>`}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Sin cuentas.</td></tr>'}
     </tbody></table></div>
     <p class="hint">Desactivar bloquea el ingreso y quita el acceso a los datos; su historial se conserva.</p>
-  </section></div>`;
+  </section></div>${renderCorreos()}`;
 }
 
 function render() {
@@ -361,7 +393,7 @@ function render() {
 // ---------- eventos ----------
 $('#list').addEventListener('click', e => { const b = e.target.closest('.item'); if (!b) return; S.sel = b.dataset.id; lastDetail = ''; render(); if (matchMedia('(max-width:900px)').matches) $('#detail').scrollIntoView({ behavior: 'smooth' }); });
 $('#q').addEventListener('input', renderList); $('#fEstado').addEventListener('change', renderList);
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b)); lastDetail = ''; render(); if (S.tab === 'users') loadCuentas().then(render); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach(x => x === b ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); lastDetail = ''; render(); if (S.tab === 'users') Promise.all([loadCuentas(), loadCorreos()]).then(render); });
 
 const dlg = $('#dlgNew');
 $('#btnNew').addEventListener('click', () => { if (!$('#nFecha').value) $('#nFecha').value = today(); dlg.showModal(); $('#nProyecto').focus(); });
@@ -431,7 +463,7 @@ $('#viewUsers').addEventListener('click', async e => {
   const act = b.dataset.uact, email = b.dataset.email;
   const go = (body, ok) => run(() => fn(body), ok);
   if (act === 'gen') { $('#uPass').value = genPw(); return; }
-  if (act === 'copy') { const t = `Postventa Promet\nIngreso: https://lraggivalenzuela-alt.github.io/postventa/${S.cred.rol === 'ot' ? '#promet' : '#subcontratista'}\nCorreo: ${S.cred.email}\nContraseña: ${S.cred.pw}`; try { await navigator.clipboard.writeText(t); toast('Copiado: pégalo en un correo o WhatsApp'); } catch { toast('No se pudo copiar'); } return; }
+  if (act === 'copy') { const t = `Postventa - Promet\nIngreso: ${APP_URL}${S.cred.rol === 'ot' ? '#promet' : '#subcontratista'}\nCorreo: ${S.cred.email}\nContraseña: ${S.cred.pw}`; try { await navigator.clipboard.writeText(t); toast('Copiado: pégalo en un correo o WhatsApp'); } catch { toast('No se pudo copiar'); } return; }
   if (act === 'cred-ok') { S.cred = null; render(); return; }
   if (act === 'prefill') { $('#uEmail').value = email; $('#uRol').value = b.dataset.rol; $('#uNombre').value = b.dataset.nombre; $('#uEmpresa').value = b.dataset.empresa; $('#uPass').value = genPw(); $('#uEmail').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (act === 'crear') {
@@ -449,6 +481,19 @@ $('#viewUsers').addEventListener('click', async e => {
     if (pw.length < 8) return toast('Mínimo 8 caracteres.');
     if (await go({ accion: 'clave', email, password: pw }, 'Contraseña cambiada')) { S.cred = { email, pw, nuevo: false, rol: (S.cuentas || []).find(c => c.email === email)?.rol }; render(); }
   }
+  else if (act === 'resp-add') {
+    const em = val('rEmail').toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Correo inválido.');
+    if (S.resp.some(x => x.email === em)) return toast('Ese correo ya está en la lista.');
+    await run(() => sb.from('correos_respaldo').insert({ email: em, nombre: val('rNombre') || null }), 'Correo agregado');
+  }
+  else if (act === 'resp-toggle') await run(() => sb.from('correos_respaldo').update({ activo: b.dataset.on !== '1' }).eq('email', email), b.dataset.on === '1' ? 'Correo pausado' : 'Correo activado');
+  else if (act === 'resp-del') { if (!confirm(`¿Quitar ${email} de la lista de respaldo?`)) return; await run(() => sb.from('correos_respaldo').delete().eq('email', email), 'Correo quitado'); }
+  else if (act === 'mail-test') {
+    if (!S.resp.some(x => x.activo)) return toast('Agrega al menos un correo a la lista primero.');
+    if (await run(() => sb.rpc('correo_prueba'), 'Correo de prueba en cola')) setTimeout(() => loadCorreos().then(render), 5000);
+  }
+  else if (act === 'mail-retry') await run(() => sb.functions.invoke('notificar', { body: {} }), 'Cola procesada');
   else if (act === 'desactivar') await go({ accion: 'desactivar', email }, 'Cuenta desactivada');
   else if (act === 'reactivar') await go({ accion: 'reactivar', email, rol: b.dataset.rol }, 'Cuenta reactivada');
 });

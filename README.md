@@ -1,4 +1,4 @@
-# Postventa Promet
+# Postventa - Promet
 
 App web para registrar postventas con trazabilidad completa:
 requerimiento (abierto a todos los subcontratistas) → cotización → aprobación/rechazo → ejecución → recepción conforme.
@@ -15,8 +15,8 @@ Las reglas están en la base de datos (Row Level Security), así que no se puede
 
 ## Enlaces de ingreso
 
-- Promet: https://lraggivalenzuela-alt.github.io/postventa/#promet
-- Subcontratistas: https://lraggivalenzuela-alt.github.io/postventa/#subcontratista
+- Promet: https://lraggivalenzuela-alt.github.io/postventa-promet/#promet
+- Subcontratistas: https://lraggivalenzuela-alt.github.io/postventa-promet/#subcontratista
 
 ## Estructura
 
@@ -30,6 +30,20 @@ Las reglas están en la base de datos (Row Level Security), así que no se puede
 - El administrador ve todas las cuentas (tipo, último ingreso, estado), crea cuentas con contraseña inicial, cambia contraseñas y desactiva o reactiva cuentas.
 - Cada usuario puede cambiar su propia contraseña con el botón "Cambiar contraseña".
 - Las cuentas se crean por la función `supabase/functions/admin-usuarios`, que verifica en el servidor que quien llama sea administrador.
+
+## Correos automáticos
+
+| Cuándo | A quién |
+|---|---|
+| Se crea un requerimiento | Lista de respaldo |
+| Un subcontratista envía una cotización | Lista de respaldo |
+| Se aprueba una cotización | El subcontratista, con copia oculta a la lista de respaldo |
+
+- La **lista de respaldo** la mantiene el administrador en **Usuarios y correos**: agregar, pausar o quitar correos.
+- Cada aviso queda registrado en la tabla `correos` (cola + registro) y se ve en "Últimos avisos". Si el envío no está configurado o falla, queda en cola y se reintenta.
+- Los envía la función `supabase/functions/notificar`. Se configura con secretos en Supabase → Edge Functions → Secrets:
+  - **Provisorio (Gmail):** `SMTP_USER` (la cuenta Gmail) y `SMTP_PASS` (contraseña de aplicación de Google). Opcional `REPLY_TO=lraggi@promet.cl` para que las respuestas lleguen a Promet.
+  - **Definitivo (Microsoft 365, requiere TI):** app registrada en Azure con permiso de aplicación `Mail.Send` y consentimiento de administrador. Secretos `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` y `MAIL_FROM` (el buzón que envía). Si están, tienen prioridad sobre Gmail.
 
 ## Recomendado en Supabase
 
