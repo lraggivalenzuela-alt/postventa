@@ -15,8 +15,8 @@ Las reglas están en la base de datos (Row Level Security), así que no se puede
 
 ## Enlaces de ingreso
 
-- Promet: https://lraggivalenzuela-alt.github.io/postventa-promet/#promet
-- Subcontratistas: https://lraggivalenzuela-alt.github.io/postventa-promet/#subcontratista
+- Promet: https://postventa-promet.vercel.app/#promet
+- Subcontratistas: https://postventa-promet.vercel.app/#subcontratista
 
 ## Estructura
 

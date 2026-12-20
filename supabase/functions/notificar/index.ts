@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
-const APP_URL = env("APP_URL") || "https://lraggivalenzuela-alt.github.io/postventa-promet/";
+const APP_URL = env("APP_URL") || "https://postventa-promet.vercel.app/";
 const NOMBRE = "Postventa - Promet";
 const MAX_INTENTOS = 5;
 
